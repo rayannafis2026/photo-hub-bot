@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photo Hub</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Add your ad network SDK script here (Adsgram / Monetag), per their docs -->
+  <style>
+    body{font-family:sans-serif;text-align:center;padding:30px;
+         background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#000)}
+    button{padding:14px 28px;font-size:17px;border:0;border-radius:10px;
+           background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
+    button:disabled{opacity:.5}
+    .bar{display:flex;gap:8px;justify-content:center;margin:20px 0}
+    .dot{width:14px;height:14px;border-radius:50%;background:#ccc}
+    .dot.on{background:#2ecc71}
+  </style>
+</head>
+<body>
+  <h2>📸 Photo Hub</h2>
+  <p id="status">Watch 2 short ads to unlock your photo</p>
+  <div class="bar"><div class="dot" id="d1"></div><div class="dot" id="d2"></div></div>
+  <button id="watch">Watch ad 1 of 2</button>
+
+<script>
+  // ====== SETTINGS ======
+  const API_URL   = "https://YOUR-APP.onrender.com";  // change to your Render URL
+  const ADS_NEEDED = 2;
+  const TEST_MODE = true;   // true = fake 5-second "ad" for testing. Set to false after adding a real ad network.
+  // ======================
+
+  const tg = Telegram.WebApp; tg.ready(); tg.expand();
+  const photo = new URLSearchParams(location.search).get("photo");
+  const btn = document.getElementById("watch");
+  const status = document.getElementById("status");
+
+  // Replace the body of this function with your ad network's "show rewarded ad" call.
+  // It must return true only if the user watched the ad fully.
+  async function showRewardedAd() {
+    if (TEST_MODE) {
+      for (let s = 5; s > 0; s--) { btn.innerText = `Test ad... ${s}s`; await new Promise(r => setTimeout(r, 1000)); }
+      return true;
+    }
+    // Example (Adsgram): const AdController = window.Adsgram.init({blockId: "YOUR_BLOCK_ID"});
+    //                    const res = await AdController.show(); return res.done;
+    return false;
+  }
+
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const ok = await showRewardedAd();
+      if (!ok) { status.innerText = "Ad not completed. Try again."; btn.innerText = "Try again"; btn.disabled = false; return; }
+
+      const r = await fetch(API_URL + "/api/ad-done", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({initData: tg.initData, photo})
+      });
+      if (!r.ok) throw new Error("Server error " + r.status);
+      const d = await r.json();
+
+      for (let i = 1; i <= d.ads_watched; i++) document.getElementById("d" + i).classList.add("on");
+
+      if (d.completed) {
+        status.innerText = "✅ Done! Your photo is in the chat.";
+        btn.style.display = "none";
+        setTimeout(() => tg.close(), 1500);
+      } else {
+        btn.innerText = `Watch ad ${d.ads_watched + 1} of ${ADS_NEEDED}`;
+        btn.disabled = false;
+      }
+    } catch (e) {
+      status.innerText = "Error: " + e.message + " (server may be waking up, try again)";
+      btn.innerText = "Try again"; btn.disabled = false;
+    }
+  };
+</script>
+</body>
+</html>
