@@ -1,4 +1,5 @@
-  if (!photo) {
-    document.getElementById("status").innerText = "Open a photo in the chat and tap Download.";
-    document.getElementById("watch").style.display = "none";
-  }
+{
+  "1": { "title": "🦋 Beauty Beyond the Lens", "preview": "...", "original": "..." },
+
+  
+}
