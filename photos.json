@@ -1,7 +1,4 @@
-{
-  "1": {
-    "title": "🦋 Beauty Beyond the Lens",
-    "preview": "AgACAgUAAxkBAAMDayDUbFe8qutJUc0huDQFz3N8V9wAAvwVaxvAtAhVomR6jZAVD_YBAAMCAAN5AAM9BA",
-    "original": "BQACAgUAAxkBAAMFayDUle3flCKXX6qjQCbqDrhbGXEAAh0nAAL8BglVNJNYN6ngI6I9BA"
-      }
-}
+  if (!photo) {
+    document.getElementById("status").innerText = "Open a photo in the chat and tap Download.";
+    document.getElementById("watch").style.display = "none";
+  }
