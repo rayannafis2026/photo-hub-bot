@@ -1,5 +1,7 @@
 {
-  "1": { "title": "🦋 Beauty Beyond the Lens", "preview": "...", "original": "..." },
-
-  
+  "1": {
+    "title": "🦋 Beauty Beyond the Lens",
+    "preview": "PASTE_PREVIEW_ID_HERE",
+    "original": "PASTE_ORIGINAL_ID_HERE"
+  }
 }
