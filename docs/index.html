@@ -1,81 +1,188 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Hub</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <!-- Add your ad network SDK script here (Adsgram / Monetag), per their docs -->
+  <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
   <style>
-    body{font-family:sans-serif;text-align:center;padding:30px;
-         background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#000)}
-    button{padding:14px 28px;font-size:17px;border:0;border-radius:10px;
+    *{box-sizing:border-box}
+    body{margin:0;padding:16px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;
+         background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#111)}
+    h2{margin:4px 0 4px;text-align:center}
+    .sub{margin:0 0 16px;text-align:center;font-size:13px;opacity:.7}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .card{border-radius:14px;overflow:hidden;background:var(--tg-theme-secondary-bg-color,#f1f1f1)}
+    .card img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#ddd}
+    .card .t{padding:8px 10px 4px;font-size:14px;font-weight:600}
+    button{width:100%;padding:12px;font-size:15px;border:0;border-radius:10px;cursor:pointer;
            background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
     button:disabled{opacity:.5}
-    .bar{display:flex;gap:8px;justify-content:center;margin:20px 0}
+    button.link{background:transparent;color:var(--tg-theme-link-color,#2481cc)}
+    .card button{border-radius:0;margin-top:6px}
+    #msg{text-align:center;padding:20px;font-size:14px;opacity:.8}
+    #unlock{max-width:420px;margin:0 auto;text-align:center}
+    #unlock img{width:100%;border-radius:14px;max-height:55vh;object-fit:contain;background:#ddd}
+    .bar{display:flex;gap:8px;justify-content:center;margin:14px 0}
     .dot{width:14px;height:14px;border-radius:50%;background:#ccc}
     .dot.on{background:#2ecc71}
+    .note{font-size:12px;opacity:.65;margin-top:10px}
   </style>
 </head>
 <body>
   <h2>📸 Photo Hub</h2>
-  <p id="status">Watch 2 short ads to unlock your photo</p>
-  <div class="bar"><div class="dot" id="d1"></div><div class="dot" id="d2"></div></div>
-  <button id="watch">Watch ad 1 of 2</button>
+  <p class="sub">Browse photos for free. Watch 2 short ads to download the original HD file.</p>
+
+  <div id="gallery" class="grid"></div>
+  <div id="msg">Loading photos...</div>
+
+  <div id="unlock" hidden>
+    <img id="uImg" alt="">
+    <h3 id="uTitle"></h3>
+    <div class="bar" id="uBar"></div>
+    <p id="uStatus">Watch 2 short ads to unlock the original HD photo</p>
+    <button id="watch">Watch ad 1 of 2</button>
+    <button class="link" id="back">← Back to gallery</button>
+    <p class="note">Ads are only shown when you choose to unlock a photo.</p>
+  </div>
 
 <script>
-  // ====== SETTINGS ======
-  const API_URL   = "https://photo-hub-bot.onrender.com";  // change to your Render URL
+  // ============ SETTINGS ============
+  const API_URL   = "https://photo-hub-bot.onrender.com";
+  const BLOCK_ID  = "YOUR_ADSGRAM_BLOCK_ID";   // Reward block ID from partner.adsgram.ai
+  // MODE: "test"  = fake 5-second countdown (no real ads)
+  //       "debug" = real Adsgram SDK, shows TEST ads (no earnings)
+  //       "live"  = real ads (use this in production)
+  const MODE      = "test";
   const ADS_NEEDED = 2;
-  const TEST_MODE = true;   // true = fake 5-second "ad" for testing. Set to false after adding a real ad network.
-  // ======================
+  // ==================================
 
   const tg = Telegram.WebApp; tg.ready(); tg.expand();
-  const photo = new URLSearchParams(location.search).get("photo");
-  const btn = document.getElementById("watch");
-  const status = document.getElementById("status");
+  const $ = id => document.getElementById(id);
+  const startPhoto = new URLSearchParams(location.search).get("photo");
+  let photos = [], current = null, AdController = null;
 
-  // Replace the body of this function with your ad network's "show rewarded ad" call.
-  // It must return true only if the user watched the ad fully.
-  async function showRewardedAd() {
-    if (TEST_MODE) {
-      for (let s = 5; s > 0; s--) { btn.innerText = `Test ad... ${s}s`; await new Promise(r => setTimeout(r, 1000)); }
-      return true;
+  // ---------- Gallery ----------
+  async function loadPhotos() {
+    for (let i = 0; i < 6; i++) {
+      try {
+        const r = await fetch(API_URL + "/api/photos");
+        if (!r.ok) throw new Error("status " + r.status);
+        photos = await r.json();
+        break;
+      } catch (e) {
+        $("msg").textContent = "Waking up the server, please wait...";
+        await new Promise(res => setTimeout(res, 3000));
+      }
     }
-    // Example (Adsgram): const AdController = window.Adsgram.init({blockId: "YOUR_BLOCK_ID"});
-    //                    const res = await AdController.show(); return res.done;
-    return false;
+    if (!photos.length) { $("msg").textContent = "Could not load photos. Please reopen the app."; return; }
+    $("msg").hidden = true;
+    renderGallery();
+    if (startPhoto) {
+      const p = photos.find(x => x.id === startPhoto);
+      if (p) openUnlock(p);
+    }
   }
 
-  btn.onclick = async () => {
-    btn.disabled = true;
-    try {
-      const ok = await showRewardedAd();
-      if (!ok) { status.innerText = "Ad not completed. Try again."; btn.innerText = "Try again"; btn.disabled = false; return; }
+  function renderGallery() {
+    const g = $("gallery"); g.innerHTML = "";
+    photos.forEach(p => {
+      const card = document.createElement("div"); card.className = "card";
+      const img = document.createElement("img");
+      img.src = API_URL + "/api/preview/" + encodeURIComponent(p.id);
+      img.alt = p.title; img.loading = "lazy";
+      const t = document.createElement("div"); t.className = "t"; t.textContent = p.title;
+      const b = document.createElement("button"); b.textContent = "🔓 Unlock HD (watch 2 ads)";
+      b.onclick = () => openUnlock(p);
+      card.append(img, t, b); g.append(card);
+    });
+  }
 
+  // ---------- Unlock view ----------
+  function setDots(n) {
+    const bar = $("uBar"); bar.innerHTML = "";
+    for (let i = 1; i <= ADS_NEEDED; i++) {
+      const d = document.createElement("div"); d.className = "dot" + (i <= n ? " on" : "");
+      bar.append(d);
+    }
+  }
+
+  function openUnlock(p) {
+    current = p;
+    $("uImg").src = API_URL + "/api/preview/" + encodeURIComponent(p.id);
+    $("uTitle").textContent = p.title;
+    $("uStatus").textContent = "Watch " + ADS_NEEDED + " short ads to unlock the original HD photo";
+    $("watch").style.display = ""; $("watch").disabled = false;
+    $("watch").textContent = "Watch ad 1 of " + ADS_NEEDED;
+    setDots(0);
+    $("gallery").hidden = true; $("unlock").hidden = false;
+    document.querySelector(".sub").hidden = true;
+  }
+
+  $("back").onclick = () => {
+    $("unlock").hidden = true; $("gallery").hidden = false;
+    document.querySelector(".sub").hidden = false;
+  };
+
+  // ---------- Ads ----------
+  async function showRewardedAd() {
+    if (MODE === "test") {
+      for (let s = 5; s > 0; s--) { $("watch").textContent = "Test ad... " + s + "s"; await new Promise(r => setTimeout(r, 1000)); }
+      return true;
+    }
+    try {
+      if (!window.Adsgram) throw new Error("Ad SDK not loaded");
+      if (!AdController) AdController = window.Adsgram.init({ blockId: BLOCK_ID, debug: MODE === "debug" });
+      const result = await AdController.show();       // resolves if watched till the end
+      return !!(result && result.done);
+    } catch (e) {
+      console.log("Ad error/skip:", e);
+      return false;
+    }
+  }
+
+  // Tell the server an ad was watched. If the server is still waiting for
+  // Adsgram's confirmation, retry for a few seconds.
+  async function reportAd() {
+    for (let i = 0; i < 8; i++) {
       const r = await fetch(API_URL + "/api/ad-done", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({initData: tg.initData, photo})
+        body: JSON.stringify({initData: tg.initData, photo: current.id})
       });
       if (!r.ok) throw new Error("Server error " + r.status);
       const d = await r.json();
+      if (!d.pending) return d;
+      $("watch").textContent = "Confirming ad...";
+      await new Promise(res => setTimeout(res, 1500));
+    }
+    throw new Error("Ad could not be confirmed. Please try again");
+  }
 
-      for (let i = 1; i <= d.ads_watched; i++) document.getElementById("d" + i).classList.add("on");
-
+  $("watch").onclick = async () => {
+    const btn = $("watch"); btn.disabled = true;
+    try {
+      const ok = await showRewardedAd();
+      if (!ok) { $("uStatus").textContent = "Ad not completed. Try again."; btn.textContent = "Try again"; btn.disabled = false; return; }
+      const d = await reportAd();
+      setDots(d.ads_watched);
       if (d.completed) {
-        status.innerText = "✅ Done! Your photo is in the chat.";
+        $("uStatus").textContent = "✅ Done! Your HD photo is in the bot chat.";
         btn.style.display = "none";
         setTimeout(() => tg.close(), 1500);
       } else {
-        btn.innerText = `Watch ad ${d.ads_watched + 1} of ${ADS_NEEDED}`;
+        $("uStatus").textContent = "Great! One more ad to go.";
+        btn.textContent = "Watch ad " + (d.ads_watched + 1) + " of " + ADS_NEEDED;
         btn.disabled = false;
       }
     } catch (e) {
-      status.innerText = "Error: " + e.message + " (server may be waking up, try again)";
-      btn.innerText = "Try again"; btn.disabled = false;
+      $("uStatus").textContent = "Error: " + e.message + " (the server may be waking up, try again)";
+      btn.textContent = "Try again"; btn.disabled = false;
     }
   };
+
+  loadPhotos();
 </script>
 </body>
 </html>
