@@ -13,9 +13,9 @@
     h2{margin:4px 0 4px;text-align:center}
     .sub{margin:0 0 16px;text-align:center;font-size:13px;opacity:.7}
     .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-    .card{border-radius:14px;overflow:hidden;background:var(--tg-theme-secondary-bg-color,#f1f1f1)}
+    .card{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:var(--tg-theme-secondary-bg-color,#f1f1f1)}
     .card img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#ddd}
-    .card .t{padding:8px 10px 4px;font-size:14px;font-weight:600}
+    .card .t{flex:1;padding:8px 10px 4px;font-size:14px;font-weight:600}
     button{width:100%;padding:12px;font-size:15px;border:0;border-radius:10px;cursor:pointer;
            background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
     button:disabled{opacity:.5}
